@@ -232,6 +232,34 @@ export default function BusinessDashboard() {
     return monthNames[month - 1];
   };
 
+  // Israeli tax brackets calculation (2024)
+  const calculateIsraeliTax = (annualIncome: number) => {
+    if (annualIncome <= 0) return 0;
+    
+    const brackets = [
+      { min: 0, max: 84120, rate: 0.10 },
+      { min: 84120, max: 120720, rate: 0.14 },
+      { min: 120720, max: 193800, rate: 0.20 },
+      { min: 193800, max: 269280, rate: 0.31 },
+      { min: 269280, max: 560280, rate: 0.35 },
+      { min: 560280, max: 721560, rate: 0.47 },
+      { min: 721560, max: Infinity, rate: 0.50 }
+    ];
+    
+    let tax = 0;
+    let remainingIncome = annualIncome;
+    
+    for (const bracket of brackets) {
+      if (remainingIncome <= 0) break;
+      
+      const taxableInBracket = Math.min(remainingIncome, bracket.max - bracket.min);
+      tax += taxableInBracket * bracket.rate;
+      remainingIncome -= taxableInBracket;
+    }
+    
+    return Math.round(tax);
+  };
+
   // Calculate data for a specific month
   const calculateMonthData = (year: number, month: number) => {
     const monthlyRevenue = revenues
@@ -282,7 +310,11 @@ export default function BusinessDashboard() {
 
     const netRevenue = calculateNetCost(monthlyRevenue);
     const vatAmount = monthlyRevenue - netRevenue;
-    const profit = netRevenue - totalExpenses;
+    
+    // Calculate VAT refunds (החזרי מעמ) as 18% of expenses
+    const vatRefunds = totalExpenses * 0.18;
+    
+    const profit = netRevenue - totalExpenses + vatRefunds; // Add VAT refunds to profit
     const profitMargin = netRevenue > 0 ? (profit / netRevenue) * 100 : 0;
 
     return {
@@ -292,6 +324,7 @@ export default function BusinessDashboard() {
       netRevenue,
       totalExpenses,
       vatAmount,
+      vatRefunds,
       profit,
       profitMargin,
       hasRevenue: monthlyRevenue > 0
@@ -314,6 +347,70 @@ export default function BusinessDashboard() {
   const displayTotalExpenses = totalExpenses;
   const displayProfit = profit;
   const displayProfitMargin = profitMargin;
+
+  // Calculate annual data
+  const calculateAnnualData = (year: number) => {
+    let annualRevenue = 0;
+    let annualExpenses = 0;
+    
+    // Calculate annual revenue
+    annualRevenue = revenues
+      .filter(revenue => {
+        if (!revenue || !revenue.date || revenue.amount === undefined) return false;
+        const amount = Number(revenue.amount);
+        if (isNaN(amount) || amount < 0 || amount > 1000000) return false;
+        return true;
+      })
+      .filter(revenue => {
+        const revenueDate = new Date(revenue.date);
+        return revenueDate.getFullYear() === year;
+      })
+      .reduce((total, revenue) => total + Number(revenue.amount), 0);
+
+    // Calculate annual expenses (only if there are revenues)
+    if (annualRevenue > 0) {
+      const annualFixed = calculateMonthlyFixed() * 12; // Convert monthly to annual
+      
+      const annualVariable = variableExpenses
+        .filter(expense => {
+          if (!expense || !expense.date || expense.amount === undefined) return false;
+          const amount = Number(expense.amount);
+          if (isNaN(amount) || amount < 0 || amount > 100000) return false;
+          return true;
+        })
+        .filter(expense => {
+          const expenseDate = new Date(expense.date);
+          return expenseDate.getFullYear() === year;
+        })
+        .reduce((total, expense) => total + Number(expense.amount), 0);
+
+      annualExpenses = annualFixed + annualVariable;
+    }
+
+    const annualNetRevenue = calculateNetCost(annualRevenue);
+    const annualVatAmount = annualRevenue - annualNetRevenue;
+    
+    // Calculate annual VAT refunds as 18% of expenses
+    const annualVatRefunds = annualExpenses * 0.18;
+    
+    const annualProfit = annualNetRevenue - annualExpenses + annualVatRefunds;
+    const annualTax = calculateIsraeliTax(annualProfit);
+    const annualProfitAfterTax = annualProfit - annualTax;
+    const annualProfitMargin = annualNetRevenue > 0 ? (annualProfit / annualNetRevenue) * 100 : 0;
+
+    return {
+      grossRevenue: annualRevenue,
+      netRevenue: annualNetRevenue,
+      totalExpenses: annualExpenses,
+      vatAmount: annualVatAmount,
+      vatRefunds: annualVatRefunds,
+      profit: annualProfit,
+      tax: annualTax,
+      profitAfterTax: annualProfitAfterTax,
+      profitMargin: annualProfitMargin,
+      hasRevenue: annualRevenue > 0
+    };
+  };
   
   // Debug: Log revenue data to identify corrupted records
   console.log('Revenue Debug:', {
@@ -498,6 +595,64 @@ export default function BusinessDashboard() {
         {/* Tab Content */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
+            {/* Annual Overview */}
+            {(() => {
+              const currentYear = new Date().getFullYear();
+              const annualData = calculateAnnualData(currentYear);
+              
+              return (
+                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl shadow-soft p-6 border border-blue-200 mb-6">
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 className="text-xl font-bold text-slate-900">סקירה שנתית {currentYear}</h3>
+                    <div className="text-sm text-slate-600">
+                      {annualData.hasRevenue ? 'נתונים מלאים' : 'אין הכנסות השנה'}
+                    </div>
+                  </div>
+                  
+                  {annualData.hasRevenue ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                      <div className="text-center">
+                        <p className="text-sm text-slate-600">הכנסות ברוטו</p>
+                        <p className="text-lg font-bold text-slate-900">{formatCurrency(annualData.grossRevenue)}</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm text-slate-600">הכנסות נטו</p>
+                        <p className="text-lg font-bold text-slate-900">{formatCurrency(annualData.netRevenue)}</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm text-slate-600">הוצאות</p>
+                        <p className="text-lg font-bold text-slate-900">{formatCurrency(annualData.totalExpenses)}</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm text-slate-600">החזרי מעמ</p>
+                        <p className="text-lg font-bold text-green-600">{formatCurrency(annualData.vatRefunds)}</p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm text-slate-600">רווח לפני מיסוי</p>
+                        <p className={`text-lg font-bold ${annualData.profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {formatCurrency(annualData.profit)}
+                        </p>
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm text-slate-600">רווח אחרי מיסוי</p>
+                        <p className={`text-lg font-bold ${annualData.profitAfterTax >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {formatCurrency(annualData.profitAfterTax)}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-1">
+                          מיסוי: {formatCurrency(annualData.tax)}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center py-4">
+                      <p className="text-slate-500 text-lg">אין הכנסות השנה</p>
+                      <p className="text-slate-400 text-sm mt-1">הוצאות לא נכללות ללא הכנסות</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {/* Month Selector */}
             <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-soft p-6 border border-white/20 mb-6">
               <div className="flex justify-between items-center">
@@ -868,7 +1023,7 @@ export default function BusinessDashboard() {
                       </div>
                       
                       {monthData.hasRevenue ? (
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                           <div className="text-center">
                             <p className="text-sm text-slate-600">הכנסות ברוטו</p>
                             <p className="text-lg font-semibold text-slate-900">{formatCurrency(monthData.grossRevenue)}</p>
@@ -880,6 +1035,10 @@ export default function BusinessDashboard() {
                           <div className="text-center">
                             <p className="text-sm text-slate-600">הוצאות</p>
                             <p className="text-lg font-semibold text-slate-900">{formatCurrency(monthData.totalExpenses)}</p>
+                          </div>
+                          <div className="text-center">
+                            <p className="text-sm text-slate-600">החזרי מעמ</p>
+                            <p className="text-lg font-semibold text-green-600">{formatCurrency(monthData.vatRefunds)}</p>
                           </div>
                           <div className="text-center">
                             <p className="text-sm text-slate-600">רווחיות</p>
@@ -915,9 +1074,10 @@ export default function BusinessDashboard() {
                   netRevenue: acc.netRevenue + monthData.netRevenue,
                   totalExpenses: acc.totalExpenses + monthData.totalExpenses,
                   vatAmount: acc.vatAmount + monthData.vatAmount,
+                  vatRefunds: acc.vatRefunds + monthData.vatRefunds,
                   profit: acc.profit + monthData.profit
                 };
-              }, { grossRevenue: 0, netRevenue: 0, totalExpenses: 0, vatAmount: 0, profit: 0 });
+              }, { grossRevenue: 0, netRevenue: 0, totalExpenses: 0, vatAmount: 0, vatRefunds: 0, profit: 0 });
               
               const avgProfitMargin = totalData.netRevenue > 0 ? (totalData.profit / totalData.netRevenue) * 100 : 0;
               
@@ -929,7 +1089,7 @@ export default function BusinessDashboard() {
                     </p>
                   </div>
                   
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 lg:gap-6">
                     <>
               <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-soft p-6 border border-white/20">
                 <div className="flex items-center">
@@ -962,6 +1122,16 @@ export default function BusinessDashboard() {
               </div>
 
               <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-soft p-6 border border-white/20">
+                <div className="flex items-center">
+                        <div className="text-2xl text-emerald-600 ml-3">💚</div>
+                  <div>
+                          <p className="text-sm font-medium text-slate-600">החזרי מעמ</p>
+                          <p className="text-2xl font-bold text-slate-900">{formatCurrency(totalData.vatRefunds)}</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-soft p-6 border border-white/20">
                       <div className="flex items-start">
                         <div className={`text-2xl ml-3 mt-1 ${totalData.profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                           {totalData.profit >= 0 ? '📈' : '📉'}
@@ -972,11 +1142,11 @@ export default function BusinessDashboard() {
                           <p className={`text-xs ${totalData.profit >= 0 ? 'text-green-600' : 'text-red-600'} break-all`}>
                             ({Math.abs(avgProfitMargin).toFixed(1)}%{avgProfitMargin < 0 ? '-' : '+'})
                           </p>
-                        </div>
-                      </div>
-                    </div>
-                    </>
                   </div>
+                </div>
+              </div>
+                    </>
+            </div>
                 </div>
               );
             })()}
