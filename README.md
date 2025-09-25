@@ -1,36 +1,235 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NettoBiz - מערכת ניהול כסף חכם לעסקים קטנים
 
-## Getting Started
+מערכת ניהול כסף מתקדמת לעסקים קטנים בישראל, עם חישוב רווחיות אוטומטי כולל מע"מ 18%, דוחות מס שנתיים, ומחשבון מוצרים מתקדם.
 
-First, run the development server:
+## 🌟 תכונות עיקריות
 
+### 💰 מחשבון מוצרים חכם
+- חישוב מחיר מכירה אוטומטי עם מע"מ 18%
+- הגדרת אחוז רווחיות מינימלי
+- תמיכה במחירים כולל ובלי מע"מ
+- חישוב מחיר מינימום למכירה
+- אזהרות על רווחיות נמוכה
+
+### 📊 ניהול הוצאות מתקדם
+- הוצאות קבועות (חודשיות/שנתיות)
+- הוצאות משתנות עם תאריכים
+- סיכומים חודשיים אוטומטיים
+- סינון לפי סוג הוצאה
+
+### 💸 מעקב הכנסות
+- רישום הכנסות עם מקור ותאריך
+- חישוב אוטומטי של מע"מ
+- פירוט נטו וברוטו
+- סיכומים חודשיים
+
+### 📈 דוחות כספיים מקצועיים
+- דוחות חודשיים ושנתיים
+- חישוב מס הכנסה לפי מדרגות ישראליות
+- חישוב ביטוח לאומי
+- דוח "נטו ביד" מדויק
+- פירוט מע"מ לתשלום
+
+### 🏢 לוח בקרה אינטראקטיבי
+- סקירה כללית של המצב הכספי
+- גרפים וויזואליזציות
+- פעולות מהירות
+- מעקב טרנדים
+
+## 🛠 טכנולוgiות
+
+- **Frontend**: Next.js 15, TypeScript, Tailwind CSS
+- **Backend**: Next.js API Routes (App Router)
+- **Database**: PostgreSQL עם Prisma ORM
+- **Authentication**: NextAuth.js
+- **Testing**: Jest, React Testing Library
+- **Charts**: Recharts
+- **Styling**: Tailwind CSS עם תמיכה RTL
+
+## 🚀 התקנה מהירה
+
+### דרישות מוקדמות
+- Node.js 18+ 
+- PostgreSQL database
+- npm או yarn
+
+### שלבי התקנה
+
+1. **שכפול הפרויקט**
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone <repository-url>
+cd netto-biz
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. **התקנת dependencies**
+```bash
+npm install
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+3. **הגדרת משתני סביבה**
+צור קובץ `.env.local` עם המשתנים הבאים:
+```env
+DATABASE_URL="postgresql://username:password@host:port/database"
+NEXTAUTH_SECRET="your-secret-key"
+NEXTAUTH_URL="http://localhost:3000"
+VAT_RATE=0.18
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+4. **הגדרת בסיס נתונים**
+```bash
+npx prisma generate
+npx prisma db push
+```
 
-## Learn More
+5. **הרצת השרת**
+```bash
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+הפתח את הדפדפן ב-`http://localhost:3000`
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 🧪 בדיקות
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+הרצת כל הבדיקות:
+```bash
+npm test
+```
 
-## Deploy on Vercel
+הרצת בדיקות במצב watch:
+```bash
+npm run test:watch
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+בדיקת חישובי מע"מ:
+```bash
+npm test -- --testPathPatterns=calculations.test.ts
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📐 חישובי מע"מ ומסים
+
+### חישוב מע"מ (18%)
+```typescript
+// מחיר נטו לברוטו
+const grossPrice = netPrice * 1.18;
+
+// מחיר ברוטו לנטו  
+const netPrice = grossPrice / 1.18;
+```
+
+### חישוב מס הכנסה (מדרגות 2024)
+- עד ₪8,160: 10%
+- ₪8,160-11,640: 14% 
+- ₪11,640-18,840: 20%
+- ₪18,840-42,000: 31%
+- ₪42,000-54,000: 35%
+- ₪54,000-173,160: 47%
+- מעל ₪173,160: 50%
+
+### ביטוח לאומי לעצמאיים
+- מינימום: ₪472 לחודש
+- 4.35% מההכנסה עד 60% מהשכר הממוצע
+
+## 🏗 מבנה הפרויקט
+
+```
+src/
+├── app/                    # App Router pages
+│   ├── calculator/        # מחשבון מוצרים
+│   ├── dashboard/         # לוח בקרה
+│   ├── expenses/          # ניהול הוצאות
+│   ├── revenues/          # ניהול הכנסות
+│   └── reports/           # דוחות כספיים
+├── components/            # רכיבי React
+├── lib/                   # פונקציות עזר וחישובים
+├── types/                 # הגדרות TypeScript
+└── hooks/                 # Custom React hooks
+```
+
+## 🎯 תכונות מתקדמות
+
+### מחשבון מוצרים
+- תמיכה בעלויות כולל ובלי מע"מ
+- חישוב רווחיות בזמן אמת
+- התראות על רווחיות נמוכה
+- המלצות מחיר מכירה
+
+### דוחות מס
+- חישוב מדויק לפי חוקי המס הישראליים
+- פירוט מפורט של כל סוגי המסים
+- דוח "נטו ביד" אמיתי
+- יצוא דוחות (עתידי)
+
+### ממשק משתמש
+- עיצוב RTL מלא לעברית
+- ממשק רספונסיבי לכל המכשירים
+- נגישות מלאה
+- ביצועים מהירים
+
+## 🔧 פיתוח
+
+### הרצה במצב פיתוח
+```bash
+npm run dev
+```
+
+### בניית production
+```bash
+npm run build
+npm start
+```
+
+### לינטינג
+```bash
+npm run lint
+```
+
+## 🌍 פריסה
+
+### Vercel (מומלץ)
+1. חבר את הפרויקט ל-Vercel
+2. הגדר משתני סביבה
+3. פרוס אוטומטית
+
+### Docker
+```dockerfile
+# Dockerfile כלול בפרויקט
+docker build -t netto-biz .
+docker run -p 3000:3000 netto-biz
+```
+
+## 📝 רישיון
+
+פרויקט זה מורשה תחת רישיון MIT.
+
+## 🤝 תרומה
+
+נשמח לקבל תרומות! אנא:
+1. צור fork של הפרויקט
+2. צור branch חדש לתכונה
+3. בצע commit עם הודעה ברורה
+4. צור Pull Request
+
+## 📞 תמיכה
+
+לשאלות ותמיכה:
+- צור issue ב-GitHub
+- שלח אימייל לצוות הפיתוח
+- בדוק את התיעוד המלא
+
+## 🗺 מפת דרכים
+
+### גרסה 1.1
+- [ ] אינטגרציה עם בנקים
+- [ ] חשבוניות ירוקות
+- [ ] יצוא דוחות PDF
+- [ ] ממשק לרואי חשבון
+
+### גרסה 1.2  
+- [ ] אפליקציית mobile
+- [ ] התראות חכמות
+- [ ] ניתוח טרנדים מתקדם
+- [ ] גיבויים אוטומטיים
+
+---
+
+**NettoBiz** - הדרך החכמה לנהל את הכסף של העסק שלך! 🚀# kesefnice

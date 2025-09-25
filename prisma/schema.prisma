@@ -1,0 +1,115 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  businesses   Business[]
+  accounts     Account[]
+  sessions     Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Business {
+  id          String   @id @default(uuid())
+  ownerId     String
+  name        String
+  sector      Sector
+  minMargin   Decimal  @default(0.3) @db.Decimal(5, 4) // 30% default
+  createdAt   DateTime @default(now())
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  fixedExpenses FixedExpense[]
+  variableExpenses VariableExpense[]
+  revenues    Revenue[]
+}
+
+model FixedExpense {
+  id         String   @id @default(uuid())
+  businessId String
+  name       String
+  amount     Decimal  @db.Decimal(10, 2)
+  frequency  Frequency
+  createdAt  DateTime @default(now())
+  deletedAt  DateTime?
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model VariableExpense {
+  id         String   @id @default(uuid())
+  businessId String
+  name       String
+  amount     Decimal  @db.Decimal(10, 2)
+  date       DateTime
+  deletedAt  DateTime?
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Revenue {
+  id         String   @id @default(uuid())
+  businessId String
+  amount     Decimal  @db.Decimal(10, 2)
+  source     String
+  date       DateTime
+  deletedAt  DateTime?
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+enum Sector {
+  FOOD
+  REPAIR
+  SALON
+  RETAIL
+  OTHER
+}
+
+enum Frequency {
+  MONTHLY
+  YEARLY
+}
